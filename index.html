@@ -154,7 +154,7 @@ C.forEach((x,i)=>{const b=document.createElement('button');b.textContent=x.name;
 const T=()=>C[c].tables[t];
 const num=i=>Math.max(0,+$(i).value||0);
 function geoU(){const d=num('D'),w=num('W');return C[c].slug==='wire'?d*d*Math.PI/4*.00785:(w>0&&2*w<=d?(d-w)*w*.02466151:0)}
-function cat(){[...$('tabs').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===c));
+function cat(){$('tabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.i===c));
  const g=!!C[c].geo,wire=C[c].slug==='wire';$('geo').hidden=!g;$('szw').hidden=g;
  if(g){$('tw').hidden=$('cw').hidden=true;$('lw').hidden=false;$('sw').hidden=wire;$('Dl').textContent=wire?'Διάμετρος σύρματος (mm)':'Εξωτ. διάμετρος (mm)';$('D').value=wire?3:48.3;geo();return}$('tb').replaceChildren(...C[c].tables.map((x,i)=>new Option(x.title,i)));$('tb').value=t;$('tw').hidden=C[c].tables.length<2;table()}
 function table(){const x=T();$('sz').max=x.rows.length-1;$('sz').value=Math.floor(x.rows.length/3);size(true)}
@@ -376,13 +376,13 @@ open_=function(p){
  if(USE[name])add('<h4>Πού χρησιμοποιείται</h4>'+li(USE[name]));
  if(PLUS[name])add('<h4>Πλεονεκτήματα</h4>'+li(PLUS[name])+'<p class="src">Όπως τα περιγράφει ο κατάλογος της εταιρείας.</p>');
  if(SPEC[name])specs.insertAdjacentHTML('afterbegin','<table class="spec">'+SPEC[name].map(([k,v])=>`<tr><th>${k}</th><td>${v}</td></tr>`).join('')+'</table>');
- const rel=P.filter(q=>q[1]===group&&q!==p).slice(0,4);
+ const rel=P.filter(q=>secOf(q)===secOf(p)&&q!==p).slice(0,4);
  info_.insertAdjacentHTML('beforeend','<h4>Δείτε επίσης</h4><div class="chips rel">'+rel.map(q=>`<button data-rel="${P.indexOf(q)}">${q[0]}</button>`).join('')+'</div>');
  if(sizes.children.length){sizes.insertAdjacentHTML('afterbegin','<input type="search" class="find" inputmode="decimal" placeholder="Βρες μέγεθος, π.χ. 100" aria-label="Αναζήτηση μεγέθους">');
   const fd=sizes.querySelector('.find'),flt=()=>{const q=fd.value.trim().replace(',','.');sizes.querySelectorAll('tr').forEach((tr,i)=>{if(i)tr.hidden=!!q&&!tr.cells[0].textContent.replace(/,/g,'.').toLowerCase().includes(q.toLowerCase())})};
   fd.oninput=flt;sizes.addEventListener('click',()=>setTimeout(flt))}
  const T=[['Γενικά',info_],['Χαρακτηριστικά',specs],['Μεγέθη & βάρη',sizes],['Εικόνες',pics],['Προσφορά',offer]].filter(y=>y[1].children.length);
- const bar=document.createElement('div');bar.className='tabs';bar.setAttribute('role','tablist');
+ const bar=document.createElement('div');bar.className='dtabs';bar.setAttribute('role','tablist');
  const go=i=>T.forEach(([,el],k)=>{el.hidden=k!==i;bar.children[k].setAttribute('aria-selected',k===i)});
  T.forEach(([n],i)=>{const b=document.createElement('button');b.textContent=n;b.setAttribute('role','tab');b.onclick=()=>go(i);bar.append(b)});
  B.replaceChildren(bar,...T.map(y=>y[1]));go(0);requestAnimationFrame(()=>$('dlg').style.setProperty('--dh',$('dlg').querySelector('.dh').offsetHeight+'px'));
@@ -393,8 +393,42 @@ function show(p){$('dlg').close();open_(p)}
 function step(d){const L=visible();show(L[(L.indexOf(CUR)+d+L.length)%L.length])}
 $('dlg').insertAdjacentHTML('beforeend','<div class="dnav"><button id="dprev">← Προηγούμενο</button><span id="dpos"></span><button id="dnext">Επόμενο →</button></div>');
 $('dprev').onclick=()=>step(-1);$('dnext').onclick=()=>step(1);
-let sx=0,sy=0,ok=false;$('dlg').addEventListener('touchstart',e=>{ok=!e.target.closest('.scroll,.chips,.tabs,input,.ph');sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
+let sx=0,sy=0,ok=false;$('dlg').addEventListener('touchstart',e=>{ok=!e.target.closest('.scroll,.chips,.dtabs,input,.ph');sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
 $('dlg').addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(ok&&Math.abs(dx)>70&&Math.abs(dx)>2*Math.abs(dy))step(dx<0?1:-1)},{passive:true});
+
+/* v8: ομαδοποίηση */
+const SECS=[['Σωλήνες & κοιλοδοκοί',['Σωλήνες','Κοιλοδοκοί','Στραντζαριστά']],
+['Δοκοί & τεγίδες',['Δοκοί IPE','Δοκοί HEA – HEB','Δοκοί IPN – UPN','Τεγίδες C και Ζ']],
+['Λάμες, γωνίες & προφίλ',['Συμπαγή','Λάμες','Γωνίες ισοσκελείς – Ταφ','Γωνίες ανισοσκελείς','Προφίλ ξηράς δόμησης']],
+['Λαμαρίνες, στέγη & πάνελ',['Λαμαρίνες','Λαμαρίνες στέγης','Πάνελ πολυουρεθάνης','Πολυκαρβονικά']],
+['Περίφραξη & κιγκαλερία',['Πλέγματα περίφραξης','Αμπελουργικός πάσσαλος','Είδη κιγκαλερίας']],
+['Υπηρεσίες επεξεργασίας',['Laser, οξυγονοκοπή, πλάσμα','Κοπή','Διάτρηση','Διαμόρφωση','Στράντζα και κυλίνδριση','Συγκόλληση']],
+['Μεταλλικές κατασκευές',['Υπόστεγα','Θερμοκήπια','Δεξαμενές','Παιδικές χαρές','Κολώνες φωτισμού','Παραδοσιακά κάγκελα','Σκαλωσιές και κλειδιά','Δάπεδα κτηνοτροφίας','Σιδηροτροχιές']],
+['Υλικά & αναλώσιμα',['Σύρματα συγκόλλησης','Υδραυλικά εξαρτήματα','Μονωτικά υλικά','Υλικά στερέωσης']]];
+P.splice(P.findIndex(p=>p[0]==='Ο εξοπλισμός μας'),1);
+const secOf=p=>(SECS.find(s=>s[1].includes(p[0]))||[''])[0];
+grid=function(){[...$('chips').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.g===grp));const q=norm($('q').value.trim()),out=[];let n=0;
+ SECS.forEach(([title,names])=>{if(grp!=='Όλα'&&grp!==title)return;
+  const L=names.map(x=>P.find(p=>p[0]===x)).filter(p=>p&&norm(p[0]+' '+p[1]+' '+title+' '+p[5]).includes(q));if(!L.length)return;
+  const h=document.createElement('h3');h.className='sech';h.innerHTML=`${title}<span>${L.length}</span>`;out.push(h);
+  L.forEach(p=>{const b=document.createElement('button');b.className='pc';b.style.animationDelay=Math.min(n++*30,300)+'ms';b.innerHTML=art(AK[p[0]]||p[2])+`<b>${p[0]}</b><small>${p[4]&&C.some(x=>x.slug===p[4]&&x.tables)?'Πίνακας διαστάσεων →':'Λεπτομέρειες →'}</small>`;b.onclick=()=>open_(p);out.push(b)})});
+ $('none').hidden=!!out.length;$('grid').replaceChildren(...out)};
+visible=function(){const q=norm($('q').value.trim()),L=[];SECS.forEach(([title,names])=>{if(grp==='Όλα'||grp===title)names.forEach(x=>{const p=P.find(y=>y[0]===x);if(p&&norm(p[0]+' '+p[1]+' '+title+' '+p[5]).includes(q))L.push(p)})});return L.includes(CUR)?L:SECS.flatMap(s=>s[1]).map(x=>P.find(y=>y[0]===x))};
+$('chips').replaceChildren(...['Όλα',...SECS.map(s=>s[0])].map(g=>{const b=document.createElement('button');b.textContent=b.dataset.g=g;b.onclick=()=>{grp=g;grid()};return b}));
+$('q').oninput=grid;
+$('grid').insertAdjacentHTML('afterend','<details class="eq"><summary>Ο εξοπλισμός του εργοστασίου <small>(δεν πωλείται)</small></summary><p>Γερανογέφυρα, πριόνι, πριονοκορδέλα, ψαλίδι, ζουμπάς, καραβολιέρα, μουφαδόρος, κουρμπαδόρος, κύλινδρος, στράντζα, ισιωτικό, οξυγονοκοπή, LASER, πλεκτομηχανή συρματοπλέγματος.</p></details>');
+/* v8: υπολογιστής */
+{const G=[['Σωλήνες & κοιλοδοκοί',[['solines','Σωλήνες','pipe'],['koilodokoi','Κοιλοδοκοί','box'],['strantzarista','Στραντζαριστά','strantz']]],
+['Δοκοί & τεγίδες',[['ipe','IPE','ipe'],['hea-heb','HEA – HEB','hea'],['ipn-upn','IPN – UPN','upn'],['tegides','Τεγίδες C / Z','cz']]],
+['Λάμες, γωνίες & μασίφ',[['sympagi','Συμπαγή','bar'],['lames','Λάμες','flat'],['isoskeleis-gonies','Ισοσκελείς – Τ','angle'],['anisoskeleis-gonies','Ανισοσκελείς','angle2']]],
+['Λαμαρίνες & πάσσαλοι',[['lamarines','Λαμαρίνες','sheet'],['stegi','Στέγης','roof'],['passaloi','Πάσσαλοι','stake']]]];
+const box=$('tabs');box.className='cats';box.replaceChildren();const used=new Set();
+const tile=(i,label,k)=>{used.add(i);const b=document.createElement('button');b.dataset.i=i;b.innerHTML=(DR[k]?art(k):'')+`<span>${label}</span>`;b.onclick=()=>{c=i;t=0;cat()};return b};
+const group=(title,tiles)=>{const d=document.createElement('div');d.innerHTML=`<h3>${title}</h3><div></div>`;d.lastChild.append(...tiles);box.append(d)};
+G.forEach(([title,L])=>group(title,L.map(([s,l,k])=>[C.findIndex(x=>x.slug===s),l,k]).filter(x=>x[0]>=0).map(x=>tile(...x))));
+const rest=C.map((x,i)=>i).filter(i=>!used.has(i));if(rest.length)group('Άλλα',rest.map(i=>tile(i,C[i].name)));
+cat()}
+grid();
 
 $('dx').onclick=()=>$('dlg').close();$('dlg').onclick=e=>{if(e.target===$('dlg'))$('dlg').close()};
 const H=[['1980','Οι αδελφοί Ιωάννης, Αιμίλιος, Νικόλαος και Σταύρος Παναγιώτου ιδρύουν την «ΠΑΝΑΓΙΩΤΟΥ ΑΦΟΙ ΟΕ». Στην αρχή ασχολείται και με προϊόντα τσιμέντου και εμπόριο βιομηχανικών εργαλείων.'],['1994','Η εταιρεία γίνεται ανώνυμη: ΠΑΝΑΓΙΩΤΟΥ ΑΕΒΕ. Με την ένταξη στους αναπτυξιακούς νόμους 1262/82 και αργότερα 1892/1990 ολοκληρώνονται οι κτιριακές εγκαταστάσεις και ο βασικός μηχανολογικός εξοπλισμός.'],['2007','Έως το 2007 οι επενδύσεις συμπληρώνουν τον εξοπλισμό, φέρνουν σύγχρονο λογισμικό και εκπαιδεύουν το προσωπικό.'],['Σήμερα','Σιδηροκατασκευές, επεξεργασία σιδήρου, πλέγματα περίφραξης και εμπορία χαλύβδινων προϊόντων, με έδρα στο 1ο χλμ Σερρών–Δράμας.']];
@@ -422,11 +456,20 @@ grid();era(0);onScroll();
 <p style="margin:0;padding:10px 16px;text-align:center;font-size:13px;background:#0F2942;color:#fff">Δοκιμαστική πρόταση ανασχεδιασμού – όχι η επίσημη σελίδα.</p>
 </body>
 </html>
-<style>.tabs{display:flex;flex-wrap:wrap;gap:0 4px;position:sticky;top:var(--dh,72px);background:#fff;z-index:2;border-bottom:1px solid #d5dde5;margin:8px 0 12px}
-.tabs button{border:0;background:none;padding:9px 8px;font:600 14px 'Fira Sans';color:#5F6B73;white-space:nowrap;border-bottom:3px solid transparent;cursor:pointer}.tabs button[aria-selected=true]{color:#0F2942;border-color:#E8A33D}
+<style>.dtabs{display:flex;flex-wrap:wrap;gap:0 4px;position:sticky;top:var(--dh,72px);background:#fff;z-index:2;border-bottom:1px solid #d5dde5;margin:8px 0 12px}
+.dtabs button{border:0;background:none;padding:9px 8px;font:600 14px 'Fira Sans';color:#5F6B73;white-space:nowrap;border-bottom:3px solid transparent;cursor:pointer}.dtabs button[aria-selected=true]{color:#0F2942;border-color:#E8A33D}
 .facts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}.facts div{background:#EEF1F4;border-radius:10px;padding:10px}.facts small{display:block;color:#5F6B73;font-size:12px}.facts b{font:700 15px 'Fira Sans';color:#0F2942}
 ul.ticks{list-style:none;padding:0!important}ul.ticks li{padding:4px 0 4px 22px;position:relative}ul.ticks li:before{content:'✓';position:absolute;left:0;color:#1F4E79;font-weight:700}
 table.spec{width:100%;border-collapse:collapse}table.spec th,table.spec td{text-align:left;vertical-align:top;padding:9px 6px;border-bottom:1px solid #e3e8ee;white-space:normal}table.spec th{width:40%;color:#5F6B73;font-weight:600}
 .find{width:100%;padding:10px;border:1px solid #c7d1db;border-radius:10px;font:inherit;margin-bottom:8px}
 .dnav{display:flex;justify-content:space-between;align-items:center;gap:8px;position:sticky;bottom:0;background:#fff;border-top:1px solid #d5dde5;padding:8px 12px}.dnav button{border:1px solid #1F4E79;background:#fff;color:#1F4E79;border-radius:10px;padding:9px 12px;font:600 14px 'Fira Sans';cursor:pointer}.dnav span{color:#5F6B73;font-size:13px}
-.db [hidden],.db tr[hidden]{display:none!important}</style>
+.db [hidden],.db tr[hidden]{display:none!important}</style><style>[hidden]{display:none!important}
+#grid .sech{grid-column:1/-1;display:flex;align-items:center;gap:10px;margin:18px 0 2px;font:800 20px 'Fira Sans';color:var(--d);border-bottom:3px solid var(--a);padding-bottom:6px}
+.sech span{margin-left:auto;font:600 13px Inter;color:#fff;background:var(--b);border-radius:12px;padding:2px 10px}
+.eq{margin-top:18px;background:#fff;border-radius:14px;padding:14px}.eq summary{cursor:pointer;font:800 16px 'Fira Sans'}.eq small{color:var(--g);font-weight:400}
+.cats{display:grid;gap:14px;margin:6px 0 12px}@media(min-width:860px){.cats{grid-template-columns:1fr 1fr}}
+.cats h3{font:600 13px 'Fira Sans';letter-spacing:.06em;color:var(--a);margin:0 0 6px}
+.cats>div>div{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}@media(min-width:860px){.cats>div>div{grid-template-columns:repeat(4,1fr)}}
+.cats button{min-width:0;border:1px solid #ffffff30;background:var(--d);color:#fff;border-radius:14px;padding:6px 4px 8px;display:flex;flex-direction:column;align-items:center;gap:4px;font:600 12.5px/1.2 'Fira Sans';transition:transform .15s}
+.cats button svg{width:100%;max-width:92px;aspect-ratio:160/96}.cats button span{overflow-wrap:anywhere}.cats button:hover{transform:translateY(-3px)}
+.cats button[aria-pressed=true]{background:#fff;color:var(--d);border-color:var(--a);box-shadow:0 0 0 3px var(--a)}.cats button[aria-pressed=true] svg{background:var(--d);border-radius:8px}</style>
